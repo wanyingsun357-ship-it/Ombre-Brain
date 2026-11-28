@@ -317,8 +317,19 @@ _gh_auto_interval: int = int(_gh_cfg.get("auto_interval_minutes") or 0)
 # 远程 Streamable HTTP 固定返回单个 JSON-RPC 对象，并且不要求客户端在
 # initialize 后保存/回传 Mcp-Session-Id。Kelivo 等会静默吞掉 tools/list 异常的
 # 客户端因此不会再出现“已连接但 0 工具”。stdio 与 legacy SSE 不受这两项影响。
+# Keep DNS rebinding protection while allowing the configured reverse-proxy host.
+from urllib.parse import urlsplit as _urlsplit
+from mcp.server.transport_security import TransportSecuritySettings
+_public_origin = str((config.get("deployment") or {}).get("public_url") or "").rstrip("/")
+_public_host = _urlsplit(_public_origin).netloc
+_transport_security = TransportSecuritySettings(
+    enable_dns_rebinding_protection=True,
+    allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*"] + ([_public_host] if _public_host else []),
+    allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"] + ([_public_origin] if _public_origin else []),
+)
 mcp = FastMCP(
     "Ombre Brain",
+    transport_security=_transport_security,
     host=_BIND_HOST,
     port=OMBRE_PORT,
     json_response=True,
